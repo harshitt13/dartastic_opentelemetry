@@ -39,7 +39,9 @@ Versioning](https://semver.org/spec/v2.0.0.html).
   preserve their meter scope, and same-name Prometheus families stay contiguous
   with scope labels required by the compatibility specification (MUST).
   Invalid programmatic ports are rejected before SDK initialization; scrape
-  and listener failures are logged at error level
+  and listener failures are logged at error level. The listener starts after
+  the other exporters are configured, and `target_info` omits the process
+  command line to avoid exposing credentials
   ([#323](https://github.com/MindfulSoftwareLLC/dartastic_opentelemetry/pull/323)).
 
 ### Changed

@@ -1167,7 +1167,8 @@ and quality values, defaults to text when `Accept` is absent, and returns 406
 if that format is unacceptable. OpenMetrics and protobuf exposition are not
 implemented. Counters use `_total`, non-monotonic sums use gauge type, and
 histogram buckets are cumulative. Resource attributes appear in one
-`target_info` sample. SDK metrics include `otel_scope_*` labels to distinguish
+`target_info` sample. The process command line is excluded because it may
+contain secrets passed as Dart defines or other arguments. SDK metrics include `otel_scope_*` labels to distinguish
 instrumentation scopes; samples of each metric family are grouped together.
 `PrometheusExporter` remains available as a text serializer
 for applications supplying their own HTTP transport.

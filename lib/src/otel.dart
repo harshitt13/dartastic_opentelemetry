@@ -425,26 +425,6 @@ class OTel {
       );
     }
 
-    if (enableMetrics && !sdkDisabled) {
-      final provider = MetricsConfiguration.configureMeterProvider(
-        endpoint: endpoint,
-        secure: explicitSecure,
-        metricExporter: metricExporter,
-        metricReader: metricReader,
-        resource: OTel.defaultResource,
-        exemplarFilter: exemplarFilter,
-        otlpConfig: otlpMetricsConfig,
-        exporters: metricsExporters,
-        prometheusConfig: prometheusConfig,
-        prometheusHost: prometheusHost,
-        prometheusPort: prometheusPort,
-      );
-      for (final reader
-          in provider.metricReaders.whereType<PrometheusMetricReader>()) {
-        await reader.ready;
-      }
-    }
-
     if (enableLogs && !sdkDisabled) {
       LogsConfiguration.configureLoggerProvider(
         endpoint: endpoint,
@@ -465,6 +445,27 @@ class OTel {
     if (logPrint && OTelLog.isDebug()) {
       OTelLog.debug(
           'OTel: Print interception enabled with logger: $logPrintLoggerName');
+    }
+
+    // A scrape listener must not start until the other signals are configured.
+    if (enableMetrics && !sdkDisabled) {
+      final provider = MetricsConfiguration.configureMeterProvider(
+        endpoint: endpoint,
+        secure: explicitSecure,
+        metricExporter: metricExporter,
+        metricReader: metricReader,
+        resource: OTel.defaultResource,
+        exemplarFilter: exemplarFilter,
+        otlpConfig: otlpMetricsConfig,
+        exporters: metricsExporters,
+        prometheusConfig: prometheusConfig,
+        prometheusHost: prometheusHost,
+        prometheusPort: prometheusPort,
+      );
+      for (final reader
+          in provider.metricReaders.whereType<PrometheusMetricReader>()) {
+        await reader.ready;
+      }
     }
   }
 

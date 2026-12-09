@@ -75,6 +75,7 @@ class MetricsConfiguration {
     // Honor OTEL_METRICS_EXPORTER, but only when the caller did not pass an
     // explicit exporter/reader — explicit args are an unambiguous opt-in and
     // should not be silently dropped by env config.
+    PrometheusMetricReader? prometheusReader;
     if (metricExporter == null && metricReader == null) {
       if (exporters.contains('none')) {
         if (exporters.length > 1 && OTelLog.isWarn()) {
@@ -87,7 +88,6 @@ class MetricsConfiguration {
         return meterProvider;
       }
       final createdExporters = <MetricExporter>[];
-      var hasPrometheusReader = false;
       for (final name in exporters) {
         switch (name) {
           case 'otlp':
@@ -99,16 +99,15 @@ class MetricsConfiguration {
             }
           case 'prometheus':
             if (PrometheusMetricReader.isSupported) {
-              if (!hasPrometheusReader) {
+              if (prometheusReader == null) {
                 final config =
                     prometheusConfig ?? OTelEnv.getPrometheusConfig();
                 final host = prometheusHost ?? config.host;
-                meterProvider.addMetricReader(OTel.prometheusMetricReader(
+                prometheusReader = OTel.prometheusMetricReader(
                   host:
                       host == null || host.trim().isEmpty ? 'localhost' : host,
                   port: prometheusPort ?? config.port ?? 9464,
-                ));
-                hasPrometheusReader = true;
+                );
               }
             } else if (OTelLog.isWarn()) {
               OTelLog.warn('Prometheus requires a dart:io HTTP server; '
@@ -127,7 +126,10 @@ class MetricsConfiguration {
         }
       }
       if (createdExporters.isEmpty) {
-        if (hasPrometheusReader) return meterProvider;
+        if (prometheusReader != null) {
+          meterProvider.addMetricReader(prometheusReader);
+          return meterProvider;
+        }
         if (OTelLog.isWarn()) {
           OTelLog.warn('OTEL_METRICS_EXPORTER produced no usable exporter; '
               'falling back to the default otlp exporter.');
@@ -153,6 +155,9 @@ class MetricsConfiguration {
     );
 
     meterProvider.addMetricReader(metricReader);
+    if (prometheusReader != null) {
+      meterProvider.addMetricReader(prometheusReader);
+    }
     return meterProvider;
   }
 

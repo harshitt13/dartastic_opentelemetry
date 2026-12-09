@@ -208,6 +208,46 @@ void main() {
     }
   });
 
+  test('scrape omits process command line and preserves other resource labels',
+      () async {
+    const commandLine = '-DAPI_KEY=dummy-value';
+    EnvironmentService.testOverrides!['OTEL_RESOURCE_ATTRIBUTES'] =
+        'process.command_line=$commandLine';
+    final reader = await initialize();
+    final response = await client.get(endpoint(reader));
+    expect(response.statusCode, 200);
+    expect(response.body, contains('service_name="scrape-test"'));
+    expect(response.body, isNot(contains('process_command_line')));
+    expect(response.body, isNot(contains('dummy-value')));
+  });
+
+  for (final signal in ['logs', 'metrics']) {
+    test('a failed $signal exporter configuration leaves the scrape port free',
+        () async {
+      final reservation = await HttpServer.bind('127.0.0.1', 0);
+      final port = reservation.port;
+      await reservation.close(force: true);
+      EnvironmentService.testOverrides!.addAll({
+        'OTEL_EXPORTER_PROMETHEUS_PORT': '$port',
+        'OTEL_EXPORTER_OTLP_${signal.toUpperCase()}_ENDPOINT':
+            'http://invalid host:4318',
+        'OTEL_EXPORTER_OTLP_${signal.toUpperCase()}_PROTOCOL': 'http/protobuf',
+        if (signal == 'logs') 'OTEL_LOGS_EXPORTER': 'otlp',
+        if (signal == 'metrics') 'OTEL_METRICS_EXPORTER': 'prometheus,otlp',
+      });
+
+      await expectLater(
+          OTel.initialize(detectPlatformResources: false), throwsArgumentError);
+      expect(
+          OTel.meterProvider()
+              .metricReaders
+              .whereType<PrometheusMetricReader>(),
+          isEmpty);
+      final rebound = await HttpServer.bind('127.0.0.1', port);
+      await rebound.close(force: true);
+    });
+  }
+
   test('routes, methods and Accept negotiation', () async {
     final reader = await initialize();
     expect((await client.get(endpoint(reader, '/missing'))).statusCode, 404);

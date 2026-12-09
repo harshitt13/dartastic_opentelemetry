@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dartastic_opentelemetry_api/dartastic_opentelemetry_api.dart'
-    show Attribute, OTelLog;
+    show Attribute, OTelLog, ProcessAttributes;
 import '../../data/metric.dart';
 import '../../data/metric_data.dart';
 import '../../data/metric_point.dart';
@@ -91,12 +91,16 @@ class PrometheusExporter implements MetricExporter {
   String _toPrometheusFormat(MetricData data) {
     final buffer = StringBuffer();
     final types = <String, String>{};
-    final resource = data.resource;
-    if (resource != null && resource.attributes.toMap().isNotEmpty) {
+    // Process command lines can include Dart defines and other credentials.
+    final resourceLabels = data.resource?.attributes.toMap() ?? const {};
+    final commandLineLabel =
+        _sanitizeName(ProcessAttributes.processCommandLine.key);
+    final targetLabels = Map.of(resourceLabels)
+      ..removeWhere((key, _) => _sanitizeName(key) == commandLineLabel);
+    if (targetLabels.isNotEmpty) {
       buffer.writeln('# HELP target_info Target metadata');
       buffer.writeln('# TYPE target_info gauge');
-      buffer.writeln(
-          'target_info${_formatLabels(resource.attributes.toMap())} 1');
+      buffer.writeln('target_info${_formatLabels(targetLabels)} 1');
       types['target_info'] = 'gauge';
     }
 
